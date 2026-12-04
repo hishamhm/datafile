@@ -49,7 +49,8 @@ package.path = test_dir .. "/../?.lua;" .. package.path
 local tmp = (os.getenv("TMPDIR") or "/tmp"):gsub("/+$", "")
    .. "/datafile-custom-tree-" .. tostring(os.time())
 assert(run("mkdir -p '" .. tmp .. "/tree/lua' '" .. tmp .. "/tree/lib' '"
-   .. tmp .. "/tree/rocks/foo/1.0-1/resources' '" .. tmp .. "/tree/rocks/bar/1.0-1/resources'"))
+   .. tmp .. "/tree/rocks/foo/1.0-1/resources' '" .. tmp .. "/tree/rocks/bar/1.0-1/resources' '"
+   .. tmp .. "/tree/rocks/baz/1.0-1/resources'"))
 
 write(tmp .. "/tree/lua/foo.lua", [[
 local datafile = require("datafile")
@@ -63,13 +64,21 @@ end
 return { path = path, content = content }
 ]])
 
+write(tmp .. "/tree/lua/baz.lua", [[
+local datafile = require("datafile")
+local path = datafile.path("resources/greeting.txt")
+return path
+]])
+
 write(tmp .. "/tree/rocks/manifest", [[
 modules = {
    foo = { "foo/1.0-1" },
+   baz = { "baz/1.0-1" },
 }
 ]])
 
 write(tmp .. "/tree/rocks/foo/1.0-1/resources/greeting.txt", "hello from a custom rocks tree\n")
+write(tmp .. "/tree/rocks/baz/1.0-1/resources/greeting.txt", "hello from a linked rocks tree\n")
 
 write(tmp .. "/tree/rocks/bar/1.0-1/bar.lua", [[
 local datafile = require("datafile")
@@ -103,6 +112,13 @@ package.path = tmp .. "/tree/rocks/bar/1.0-1/?.lua;" .. package.path
 
 local bar = require("bar")
 assert(bar == tmp .. "/tree/rocks/bar/1.0-1/resources/greeting.txt", "unexpected path: " .. tostring(bar))
+
+assert(run("ln -s '" .. tmp .. "/tree/lua' '" .. tmp .. "/tree/linked-lua'"))
+package.path = tmp .. "/tree/linked-lua/?.lua;" .. package.path
+
+local baz = require("baz")
+local baz_expected = tmp .. "/tree/rocks/baz/1.0-1/resources/greeting.txt"
+assert(baz == baz_expected, "unexpected path: " .. tostring(baz))
 
 run("rm -rf '" .. tmp .. "'")
 print("OK custom tree")

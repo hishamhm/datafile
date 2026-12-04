@@ -75,6 +75,19 @@ local function tree_dirs(tree, manifest, file)
       end
       return dirs
    end
+
+   local rest = file
+   while rest do
+      local modname = path.path_to_module(rest)
+      local entries = providers(manifest, modname)
+      if #entries > 0 then
+         for _, provider in ipairs(entries) do
+            table.insert(dirs, dir.path(rocks_dir, provider))
+         end
+         return dirs
+      end
+      rest = rest:match("[/\\](.+)$")
+   end
 end
 
 --- @return string[]|nil
